@@ -1298,11 +1298,15 @@ def _baryonify_density_shell(i):
             if not os.path.exists(path):
                 return i, None
             counts = np.load(path)*1.
+        counts = np.asarray(counts, dtype=np.float64)
         nside_original = hp.npix2nside(counts.size)
-        p = hp.sphtfunc.pixwin(nside_original)
-        alm = hp.map2alm(counts, lmax=nside_maps*2)
-        alm_scaled = hp.almxfl(alm, 1/p[: nside_maps*2])
-        counts = hp.alm2map(alm_scaled, nside=nside_maps, pixwin=True)*(nside_original/nside_maps)**2
+        # resample only when the resolution changes: at equal nside the round trip removes the power
+        # above l = 2 nside and gives negative counts (delta < -1)
+        if nside_original != nside_maps:
+            p = hp.sphtfunc.pixwin(nside_original)
+            alm = hp.map2alm(counts, lmax=nside_maps*2)
+            alm_scaled = hp.almxfl(alm, 1/p[: nside_maps*2])
+            counts = hp.alm2map(alm_scaled, nside=nside_maps, pixwin=True)*(nside_original/nside_maps)**2
     else:
         # use provided particl counts
         counts = copy.deepcopy(st['particles'][i])

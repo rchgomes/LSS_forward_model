@@ -182,3 +182,27 @@ def test_distinct_masses_only_when_quantised():
     assert len(shared["distinct"]) <= 3000 and np.array_equal(shared["distinct"][shared["inverse"]], quantised)
     _, shared = _eligible_IA_hosts(dict(halos, M=10**rng.uniform(12, 15, n)))
     assert shared["inverse"] is None and shared["distinct"] is shared["mass"]
+
+
+# ---------------------------------------------------------------------------
+# baryonify_density_shells at the native resolution; prescribed baryon parameters
+# ---------------------------------------------------------------------------
+
+def test_native_resolution_shells_are_not_resampled(tmp_path):
+    """At nside_maps = native nside the counts are used as they are (the harmonic round trip removed the
+    power above l = 2 nside and gave delta < -1)."""
+    nside = 16
+    steps = np.arange(1, 4)
+    z_far = np.linspace(0.6, 0.2, 3)
+    shells_info = {"Step": steps, "z_far": z_far, "z_near": z_far - 0.2}
+    rng = np.random.default_rng(1)
+    for s in steps:
+        counts = rng.poisson(0.5, hp.nside2npix(nside)).astype(float)      # sparse: many empty pixels
+        np.save(tmp_path / f"run.{s:05d}.lightcone.npy", counts)
+    halos = {"ra": np.zeros(0), "dec": np.zeros(0), "M": np.zeros(0), "z": np.zeros(0)}
+    density = maps.baryonify_density_shells(str(tmp_path) + "/", SP, linear_cosmology(), halos, [{}], nside,
+                                            shells_info, [None]*3, None)[0]
+    for row, s in enumerate(steps[::-1]):
+        counts = np.load(tmp_path / f"run.{s:05d}.lightcone.npy")
+        assert np.array_equal(density[row], (counts / counts.mean() - 1).astype(np.float32))
+    assert density.min() == -1.0
