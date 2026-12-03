@@ -1,0 +1,20 @@
+# Truth of a blind challenge, and everything derived from it: never commit.
+# A safety net only: these files belong outside the working tree (README.md), and the code refuses to read
+# or write them inside the repository.
+*PRIVATE*
+mock_configs*.json
+!mock_configs_TEMPLATE.json
+truth_table*.json
+truth_table*.csv
+truth_table*.tsv
+!truth_table_TEMPLATE.json
+truth_mock_*.json
+theory_vectors/
+theory_DV*.npy
+results*.csv
+results*.log
+*.modelvector
+xipm_*.npy
+data_vectors/
+mock_*_bin*.npy
+*.meta.json
