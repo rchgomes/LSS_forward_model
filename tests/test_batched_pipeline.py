@@ -3,6 +3,8 @@
 * maps.baryonify_shell == BaryonForge BaryonifyShell.process(), bitwise, for several baryon parameter sets and
   epsilon_max values (baryonify_shell reads BaryonForge internals: model.interp_d, runner.mass_def);
 * maps.baryonify_density_shells keeps a shell without particle file at its own position;
+* a baryonified shell at the native resolution is not resampled in harmonic space;
+* maps.load_or_save_updated_params(check=True) refuses a file written for other values;
 * maps.add_shells is reproducible for a given seed;
 * halo_ia.make_halo_IA_numerators == iter_IA_halo_sources + make_halo_IA_numerator target by target, for targets
   with different n(z) supports grouped in either order, with and without a shell_index column.
