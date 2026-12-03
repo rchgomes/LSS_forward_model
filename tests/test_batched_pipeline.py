@@ -206,3 +206,18 @@ def test_native_resolution_shells_are_not_resampled(tmp_path):
         counts = np.load(tmp_path / f"run.{s:05d}.lightcone.npy")
         assert np.array_equal(density[row], (counts / counts.mean() - 1).astype(np.float32))
     assert density.min() == -1.0
+
+
+def test_prescribed_baryon_parameters_are_checked(tmp_path):
+    base = tmp_path / "base.npy"
+    np.save(base, {"M_c": 1e14, "eta": 0.2, "theta_ej": 4.0})
+    args = (str(tmp_path), str(base), "sys.npy")
+    bpar, sys = maps.load_or_save_updated_params(*args, {"M_c": 2e13}, check=True)
+    assert bpar == {"M_c": 2e13, "eta": 0.2, "theta_ej": 4.0} and sys == {"M_c": 2e13}
+    assert maps.load_or_save_updated_params(*args, {"M_c": 2e13}, check=True)[0] == bpar
+    assert maps.load_or_save_updated_params(*args, {"M_c": 5e13})[0] == bpar          # default: file reused
+    with pytest.raises(ValueError, match="other parameter values"):
+        maps.load_or_save_updated_params(*args, {"M_c": 5e13}, check=True)
+    with pytest.raises(ValueError, match="other parameter values"):
+        maps.load_or_save_updated_params(*args, {"M_c": 2e13, "eta": 0.3}, check=True)
+    assert maps.load_or_save_updated_params(*args, {"M_c": 5e13}, overwrite=True, check=True)[1] == {"M_c": 5e13}

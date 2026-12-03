@@ -99,24 +99,34 @@ def add_shells(camb_pars,nside_maps = 1024,missing_shells = None,seed = None):
 
 
 
-def load_or_save_updated_params(path_sim, base_params_path, cache_filename, values_to_update=None, overwrite = False):
+def load_or_save_updated_params(path_sim, base_params_path, cache_filename, values_to_update=None, overwrite = False,
+                                check = False):
     """
     Load parameter file if it exists; otherwise create it by updating base values.
     Saves and returns [bpar, sys] where:
       bpar = full dict (base + updates)
       sys  = updated values only
+
+    An existing file is returned whatever values_to_update is (a draw made once per simulation is reused).
+    With check=True it must hold exactly the requested values, otherwise ValueError: use it when the
+    values are prescribed rather than drawn. Values are passed to BaryonForge as they are (linear M_c, eta).
     """
     base = np.load(base_params_path, allow_pickle=True).item()
-
-    cache_path = os.path.join(os.fspath(path_sim), os.fspath(cache_filename))
-    if os.path.exists(cache_path):
-        if overwrite == False:
-            return tuple(np.load(cache_path, allow_pickle=True))
 
     sys = {}
     if values_to_update:
         for k, v in values_to_update.items():
             sys[k] = float(v)
+
+    cache_path = os.path.join(os.fspath(path_sim), os.fspath(cache_filename))
+    if os.path.exists(cache_path):
+        if overwrite == False:
+            cached = tuple(np.load(cache_path, allow_pickle=True))
+            if check and values_to_update is not None and dict(cached[1]) != sys:
+                raise ValueError(f"{cache_path} was written for other parameter values than the requested "
+                                 f"ones ({sorted(set(cached[1]) ^ set(sys)) or 'same keys, other values'}); "
+                                 "use another cache_filename or overwrite=True")
+            return cached
     bpar = {**base, **sys}
     np.save(cache_path, [bpar, sys])
     return bpar, sys
