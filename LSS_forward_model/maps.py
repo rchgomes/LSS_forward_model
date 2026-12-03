@@ -1360,17 +1360,24 @@ def _baryonify_density_shell(i):
     return i, [((m / np.mean(m)) - 1.0 if np.mean(m) != 0 else 0.0 * m).astype(np.float32) for m in maps_]
 
 
+def init_baryon_state(path_simulation, sims_parameters, cosmo_pyccl, halos, bpars, nside_maps, shells_info,
+                      particles=None):
+    """Set the inputs read by _baryonify_density_shell (module state, inherited by forked workers)."""
+    cosmo_pyccl, cdict = baryonforge_cosmology(cosmo_pyccl, sims_parameters)
+    _BARYON_STATE.clear()
+    _BARYON_STATE.update(path_simulation=path_simulation, cosmo_pyccl=cosmo_pyccl, halos=halos, bpars=bpars,
+                         nside_maps=nside_maps, particles=particles, cdict=cdict, steps=shells_info["Step"][::-1],
+                         z_near=shells_info["z_near"][::-1], z_far=shells_info["z_far"][::-1])
+
+
 def baryonify_density_shells(path_simulation, sims_parameters, cosmo_pyccl, halos, bpars, nside_maps, shells_info,
                              shells, camb_pars, particles=None, nproc=1, seed=None):
     """Baryonified density shells (float32, low-to-high redshift) for each baryon parameter set in BPARS.
     The particle shells are read and downgraded once for all parameter sets, and the halo geometry of every
     shell is shared by the parameter sets (baryonify_shell); shells are processed in NPROC forked processes.
     Shells without particle files are lognormal (add_shells with SEED), the same for every parameter set."""
-    cosmo_pyccl, cdict = baryonforge_cosmology(cosmo_pyccl, sims_parameters)
-    _BARYON_STATE.clear()
-    _BARYON_STATE.update(path_simulation=path_simulation, cosmo_pyccl=cosmo_pyccl, halos=halos, bpars=bpars,
-                         nside_maps=nside_maps, particles=particles, cdict=cdict, steps=shells_info["Step"][::-1],
-                         z_near=shells_info["z_near"][::-1], z_far=shells_info["z_far"][::-1])
+    init_baryon_state(path_simulation, sims_parameters, cosmo_pyccl, halos, bpars, nside_maps, shells_info,
+                      particles=particles)
     nshell = len(shells_info["Step"])
     density = [np.empty((nshell, hp.nside2npix(nside_maps)), np.float32) for _ in bpars]
     missing = []
