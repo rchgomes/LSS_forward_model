@@ -12,3 +12,5 @@
 - If a knowledge base is linked as `.felt` (felt), consult it before scientific changes and record results there;
   never push it without approval.
 - Site-specific notes live with the project scripts (e.g. `Projects/des_decade_run/hypatia/CLAUDE.md`).
+- `Projects/roman_dc2` serves a blind challenge: no mock configuration, truth table, or product derived from
+  them goes into the repository (`Projects/roman_dc2/CLAUDE.md`).

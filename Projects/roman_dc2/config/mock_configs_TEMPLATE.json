@@ -1,0 +1,28 @@
+{
+ "_comment": "FAKE VALUES showing the format. Copy to a private location OUTSIDE the repository, fill in, and pass it with --mock-configs (or ROMAN_DC2_MOCK_CONFIGS). Keys of 'mocks' are the generator indices used in all file names. Every key is required. baryons is null (dark matter only) or the three BaryonForge parameters with their units in the names: log10_M_c [log10 Msun], theta_ej, log10_eta. ia_density_weighted: true = IA inside the source-clustering weighted sum (November 2026 mocks), false = pure NLA.",
+ "schema": "roman_dc2.mock_configs/1",
+ "mocks": {
+  "1": {
+   "sim_code": "U000",
+   "A_IA": 0.0,
+   "eta_IA": 0.0,
+   "m": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+   "dz": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+   "ia_density_weighted": false,
+   "baryons": null
+  },
+  "2": {
+   "sim_code": "U000",
+   "A_IA": 0.0,
+   "eta_IA": 0.0,
+   "m": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+   "dz": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+   "ia_density_weighted": false,
+   "baryons": {
+    "log10_M_c": 14.0,
+    "theta_ej": 5.0,
+    "log10_eta": -1.0
+   }
+  }
+ }
+}

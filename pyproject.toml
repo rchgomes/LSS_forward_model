@@ -58,6 +58,9 @@ hpc = [
 survey-masks = [
   "healsparse>=1.11,<2",
 ]
+two-point = [
+  "treecorr>=5,<6",
+]
 emulator = [
   "euclidemu2",
 ]

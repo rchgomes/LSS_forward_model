@@ -1,0 +1,10 @@
+{
+ "_doc": "Paths on NERSC Perlmutter for the Roman DC2 mocks. {repo} is the root of this repository; {letter} and {number} come from the simulation code of the mock (U000 -> runsU/run000). cache_dir, output_dir and twopoint_dir hold private products (truth of a blind challenge) and are on scratch, which is purged: archive what has to be kept.",
+ "simulation_path": "/global/cfs/cdirs/m5099/GowerSt2/runs{letter}/run{number}/",
+ "nz_file": "/global/cfs/cdirs/des/rchgoms1/Roman_DC2/nz_Roman_DC2.npy",
+ "baryon_base_params": "{repo}/Data/Baryonification_default_parameters.npy",
+ "cache_dir": "/pscratch/sd/r/rchgoms1/Roman_WL_mocks/density_cache",
+ "output_dir": "/pscratch/sd/r/rchgoms1/Roman_WL_mocks/wCDM_partial_test",
+ "twopoint_dir": "/pscratch/sd/r/rchgoms1/Roman_WL_mocks/twopoint_wCDM",
+ "footprint": "/pscratch/sd/r/rchgoms1/Roman_WL_mocks/Rotated_footprints/footprint_rot0.hsp"
+}

@@ -99,24 +99,34 @@ def add_shells(camb_pars,nside_maps = 1024,missing_shells = None,seed = None):
 
 
 
-def load_or_save_updated_params(path_sim, base_params_path, cache_filename, values_to_update=None, overwrite = False):
+def load_or_save_updated_params(path_sim, base_params_path, cache_filename, values_to_update=None, overwrite = False,
+                                check = False):
     """
     Load parameter file if it exists; otherwise create it by updating base values.
     Saves and returns [bpar, sys] where:
       bpar = full dict (base + updates)
       sys  = updated values only
+
+    An existing file is returned whatever values_to_update is (a draw made once per simulation is reused).
+    With check=True it must hold exactly the requested values, otherwise ValueError: use it when the
+    values are prescribed rather than drawn. Values are passed to BaryonForge as they are (linear M_c, eta).
     """
     base = np.load(base_params_path, allow_pickle=True).item()
-
-    cache_path = os.path.join(os.fspath(path_sim), os.fspath(cache_filename))
-    if os.path.exists(cache_path):
-        if overwrite == False:
-            return tuple(np.load(cache_path, allow_pickle=True))
 
     sys = {}
     if values_to_update:
         for k, v in values_to_update.items():
             sys[k] = float(v)
+
+    cache_path = os.path.join(os.fspath(path_sim), os.fspath(cache_filename))
+    if os.path.exists(cache_path):
+        if overwrite == False:
+            cached = tuple(np.load(cache_path, allow_pickle=True))
+            if check and values_to_update is not None and dict(cached[1]) != sys:
+                raise ValueError(f"{cache_path} was written for other parameter values than the requested "
+                                 f"ones ({sorted(set(cached[1]) ^ set(sys)) or 'same keys, other values'}); "
+                                 "use another cache_filename or overwrite=True")
+            return cached
     bpar = {**base, **sys}
     np.save(cache_path, [bpar, sys])
     return bpar, sys
@@ -223,84 +233,101 @@ def baryonify_shell(halos, sims_parameters, counts, bpar, min_z, max_z, nside):
     return density_baryonified
 
 
-def make_density_maps(shells_info,path_simulation,path_output,nside_maps,shells,camb_pars):
-    """
-    Generate or load downgraded Healpy maps of the density contrast for each simulation shell.
+def particle_shell_exists(path_simulation, step):
+    """True if the lightcone step has a particle file (Gower St parquet or Hypatia run.NNNNN.lightcone.npy)."""
+    return (os.path.exists(os.path.join(path_simulation, f'particles_{int(step)}_4096.parquet'))
+            or os.path.exists(os.path.join(path_simulation, f'run.{int(step):05d}.lightcone.npy')))
 
-    This function computes the density contrast δ = (n / <n>) - 1 from particle counts 
-    stored in parquet files for each shell defined in `shells_info`. It then downgrades 
-    the resolution of each map to `nside_maps` using Healpy's `ud_grade` and saves the result 
-    to disk. If the maps already exist, they are loaded instead of recomputed.
+
+def missing_shell_rows(path_simulation, shells_info, missing='any'):
+    """Rows (low-to-high redshift, the order of build_shell_windows_and_partitions) without a particle file.
+
+    missing = 'any': every missing shell is returned; 'high_z': a missing shell is accepted only if all
+    higher-redshift shells are missing too (the lightcone was not written down to that step), anything else
+    raises; 'none': any missing shell raises.
+    """
+    steps = shells_info['Step'][::-1]
+    rows = [i for i, step in enumerate(steps) if not particle_shell_exists(path_simulation, step)]
+    if missing not in ('any', 'high_z', 'none'):
+        raise ValueError("missing must be 'any', 'high_z' or 'none'")
+    if rows and missing == 'none':
+        raise FileNotFoundError(f"no particle file for steps {[int(steps[i]) for i in rows]} in {path_simulation}")
+    if missing == 'high_z' and rows != list(range(len(steps) - len(rows), len(steps))):
+        present_above = [int(steps[i]) for i in range(rows[0], len(steps)) if i not in rows]
+        raise FileNotFoundError(
+            f"steps {[int(steps[i]) for i in rows]} have no particle file but higher-redshift steps "
+            f"{present_above} do: a shell inside the lightcone is missing in {path_simulation}")
+    return rows
+
+
+def density_contrast_from_counts(counts, nside_maps):
+    """Density contrast of a particle-count shell at nside_maps. A change of resolution is done in harmonic
+    space (lmax = 2 nside_maps, native pixel window replaced by the one of nside_maps); at the native
+    resolution the counts are used as they are."""
+    nside_original = hp.npix2nside(counts.size)
+    if np.sum(counts) == 0:
+        return hp.ud_grade(counts*1.0, nside_out=nside_maps)
+    d = counts/np.mean(counts)-1
+    if nside_maps != nside_original:
+        alm = hp.map2alm(d, lmax=nside_maps*2)
+        # deconvolve original window function
+        p = hp.sphtfunc.pixwin(nside_original)
+        alm_scaled = hp.almxfl(alm, 1/p[: nside_maps*2])
+        d = hp.alm2map(alm_scaled, nside=nside_maps, pixwin=True)
+    return d
+
+
+def make_density_maps(shells_info,path_simulation,path_output,nside_maps,shells,camb_pars,seed=None,missing='any'):
+    """
+    Density contrast of every lightcone shell at nside_maps, saved to path_output.
+
+    δ = n / <n> - 1 from the particle counts of each step of shells_info (Gower St parquet or Hypatia
+    lightcone.npy, density_contrast_from_counts). A shell without particle file is replaced by a Gaussian
+    realisation (add_shells) at its own row; any other error stops the run.
 
     Parameters
     ----------
     shells_info : dict
-        Dictionary containing metadata for each shell, including a . Step' key that holds 
-        the list of simulation timesteps (should be sortable as integers).
+        Output of recover_shell_info ('Step' from high to low redshift).
     path_simulation : str
-        Path to the directory containing the simulation outputs, where each file is named 
-        'particles_<step>_4096.parquet'.
+        Directory with the particle files.
+    path_output : str
+        Output .npy file.
     nside_maps : int
-        Desired Nside resolution for the output Healpy maps.
+        NSIDE of the output maps.
+    shells : list
+        Radial windows, low to high redshift (build_shell_windows_and_partitions).
+    camb_pars : camb.CAMBparams
+        Cosmology of the replacement shells.
+    seed : int or None
+        Seed of the replacement shells.
+    missing : str
+        Which shells may be replaced: 'any' (default), 'high_z' or 'none' (missing_shell_rows).
 
     Returns
     -------
     delta : np.ndarray
-   .     Array of downgraded Healpy maps of the density contrast for each shell. Shape is 
-        (number_of_shells, 12 * nside_maps**2).
+        (number_of_shells, 12 * nside_maps**2), low to high redshift.
     """
 
-    delta= []
-    missing_shells = []
-    for iii in frogress.bar(range(len(shells_info['Step']))):
-        try:            
-            step = shells_info['Step'][::-1][iii]
-
-            try:
-                path = path_simulation + '/particles_{0}_4096.parquet'.format(int(step))
-                counts = np.array(pd.read_parquet(path)).flatten()
-            except:
-                path = path_simulation + '/run.{:05d}.lightcone.npy'.format(int(step))
-                counts = np.load(path)*1.                
-            nside_original = hp.npix2nside(counts.size) 
-            
-            if np.sum(counts) == 0:
-                delta.append(hp.ud_grade(counts*1.0,nside_out=nside_maps))
-            else:
-                if nside_maps != nside_original:
-                    d = counts/np.mean(counts)-1
-                    alm = hp.map2alm(d,lmax = nside_maps*2)
-
-                    #deconvolve original window function - 
-                    p = hp.sphtfunc.pixwin(nside_original)
-                    alm_scaled = hp.almxfl(alm, 1/p[: nside_maps*2])
-                    d_filtered = hp.alm2map(alm_scaled,nside= nside_maps,pixwin=True)
-                    delta.append(d_filtered)
-                else:
-                    d = counts/np.mean(counts)-1
-                    delta.append(d)
-        except:
-            print ('missing shell -  ',step)
-            missing_shells.append(step)
+    steps = shells_info['Step'][::-1]
+    rows_missing = missing_shell_rows(path_simulation, shells_info, missing)
+    delta = [None]*len(steps)
+    for iii in frogress.bar(range(len(steps))):
+        if iii not in rows_missing:
+            delta[iii] = density_contrast_from_counts(_read_counts(path_simulation, steps[iii]), nside_maps)
 
     # Add missing shells --------------------
-    try:
-        if len(missing_shells)>0:
-            missing_shells = [shells[::-1][np.where(shells_info['Step'] == int(i))[0][0]] for i in missing_shells]
-            density_to_be_added = add_shells(camb_pars,nside_maps = nside_maps,missing_shells = missing_shells)
-    
-            for d in density_to_be_added:
-                delta.append(d)  
-    except:
-        print ('failed adding shells at high redshift ',missing_shells )
+    if rows_missing:
+        print('generate steps', [int(steps[i]) for i in rows_missing])
+        density_to_be_added = add_shells(camb_pars, nside_maps=nside_maps,
+                                         missing_shells=[shells[i] for i in rows_missing], seed=seed)
+        for i, d in zip(rows_missing, density_to_be_added):
+            delta[i] = d
     delta = np.array(delta)
     np.save(path_output,delta)
     return delta
 
-
-
-
-    
 
 def convert_to_pix_coord(ra, dec, nside=1024):
     """
@@ -1281,11 +1308,15 @@ def _baryonify_density_shell(i):
             if not os.path.exists(path):
                 return i, None
             counts = np.load(path)*1.
+        counts = np.asarray(counts, dtype=np.float64)
         nside_original = hp.npix2nside(counts.size)
-        p = hp.sphtfunc.pixwin(nside_original)
-        alm = hp.map2alm(counts, lmax=nside_maps*2)
-        alm_scaled = hp.almxfl(alm, 1/p[: nside_maps*2])
-        counts = hp.alm2map(alm_scaled, nside=nside_maps, pixwin=True)*(nside_original/nside_maps)**2
+        # resample only when the resolution changes: at equal nside the round trip removes the power
+        # above l = 2 nside and gives negative counts (delta < -1)
+        if nside_original != nside_maps:
+            p = hp.sphtfunc.pixwin(nside_original)
+            alm = hp.map2alm(counts, lmax=nside_maps*2)
+            alm_scaled = hp.almxfl(alm, 1/p[: nside_maps*2])
+            counts = hp.alm2map(alm_scaled, nside=nside_maps, pixwin=True)*(nside_original/nside_maps)**2
     else:
         # use provided particl counts
         counts = copy.deepcopy(st['particles'][i])
@@ -1329,17 +1360,24 @@ def _baryonify_density_shell(i):
     return i, [((m / np.mean(m)) - 1.0 if np.mean(m) != 0 else 0.0 * m).astype(np.float32) for m in maps_]
 
 
+def init_baryon_state(path_simulation, sims_parameters, cosmo_pyccl, halos, bpars, nside_maps, shells_info,
+                      particles=None):
+    """Set the inputs read by _baryonify_density_shell (module state, inherited by forked workers)."""
+    cosmo_pyccl, cdict = baryonforge_cosmology(cosmo_pyccl, sims_parameters)
+    _BARYON_STATE.clear()
+    _BARYON_STATE.update(path_simulation=path_simulation, cosmo_pyccl=cosmo_pyccl, halos=halos, bpars=bpars,
+                         nside_maps=nside_maps, particles=particles, cdict=cdict, steps=shells_info["Step"][::-1],
+                         z_near=shells_info["z_near"][::-1], z_far=shells_info["z_far"][::-1])
+
+
 def baryonify_density_shells(path_simulation, sims_parameters, cosmo_pyccl, halos, bpars, nside_maps, shells_info,
                              shells, camb_pars, particles=None, nproc=1, seed=None):
     """Baryonified density shells (float32, low-to-high redshift) for each baryon parameter set in BPARS.
     The particle shells are read and downgraded once for all parameter sets, and the halo geometry of every
     shell is shared by the parameter sets (baryonify_shell); shells are processed in NPROC forked processes.
     Shells without particle files are lognormal (add_shells with SEED), the same for every parameter set."""
-    cosmo_pyccl, cdict = baryonforge_cosmology(cosmo_pyccl, sims_parameters)
-    _BARYON_STATE.clear()
-    _BARYON_STATE.update(path_simulation=path_simulation, cosmo_pyccl=cosmo_pyccl, halos=halos, bpars=bpars,
-                         nside_maps=nside_maps, particles=particles, cdict=cdict, steps=shells_info["Step"][::-1],
-                         z_near=shells_info["z_near"][::-1], z_far=shells_info["z_far"][::-1])
+    init_baryon_state(path_simulation, sims_parameters, cosmo_pyccl, halos, bpars, nside_maps, shells_info,
+                      particles=particles)
     nshell = len(shells_info["Step"])
     density = [np.empty((nshell, hp.nside2npix(nside_maps)), np.float32) for _ in bpars]
     missing = []

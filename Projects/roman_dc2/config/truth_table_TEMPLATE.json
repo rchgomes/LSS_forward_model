@@ -1,0 +1,39 @@
+{
+ "_comment": "FAKE VALUES showing the format of the truth table read by dc2_theory.py, validate_dv.py and fit_ia_amplitude.py. Keys are FINAL data-vector numbers; 'old' is the generator index used in file names. Om is total matter (cdm + baryons + massive neutrinos); mnu in eV; bary is null or [log10 M_c, theta_ej, log10 eta]. The real table is the truth of a blind challenge and holds the private mapping between the two numberings: keep it outside the repository.",
+ "1": {
+  "old": 1,
+  "sim": "U000",
+  "type": "wCDM",
+  "Om": 0.3,
+  "s8": 0.8,
+  "ns": 0.96,
+  "h": 0.7,
+  "Ob": 0.045,
+  "mnu": 0.06,
+  "w0": -1.0,
+  "wa": 0.0,
+  "A1": 0.0,
+  "eta1": 0.0,
+  "m": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+  "dz": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+  "bary": null
+ },
+ "2": {
+  "old": 2,
+  "sim": "U000",
+  "type": "wCDM+baryons",
+  "Om": 0.3,
+  "s8": 0.8,
+  "ns": 0.96,
+  "h": 0.7,
+  "Ob": 0.045,
+  "mnu": 0.06,
+  "w0": -1.0,
+  "wa": 0.0,
+  "A1": 0.0,
+  "eta1": 0.0,
+  "m": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+  "dz": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+  "bary": [14.0, 5.0, -1.0]
+ }
+}

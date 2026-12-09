@@ -1,0 +1,25 @@
+{
+ "_doc": "Inputs that are not in the repository, with the checksums of the copies used for the November 2026 data vectors. Compare before use (sha256sum FILE).",
+ "covariance": {
+  "file": "cov_1080x1080.npy",
+  "description": "sample covariance of the 1080-point xi+/xi- data vector from 4560 covariance realizations (tools/compute_covariance.py); same numbers as the released cov_sim.dat",
+  "bytes": 9331328,
+  "sha256": "e4a26d724802e3acd2281ef91546860bdecc5db75dee0981b626fd082323aeaf",
+  "md5": "75a061494c2c6175dc9cc2fddba902a4"
+ },
+ "footprint": {
+  "file": "footprint_rot0.hsp",
+  "description": "HealSparse survey footprint, 2330.6 deg^2",
+  "md5": "a8b321a6986c87ddb08d96395802d5c1"
+ },
+ "nz": {
+  "file": "data/DC2.nz",
+  "description": "source redshift distributions of the 8 tomographic bins (in the repository)",
+  "sha256": "eb75fb097caa29b029f9ba03fe90796770a317e77bb486ccdbb8e37d23d15a31"
+ },
+ "baryon_base_params": {
+  "file": "Data/Baryonification_default_parameters.npy",
+  "description": "BaryonForge base parameters (in the repository); the three values of a baryonified mock replace M_c, theta_ej, eta",
+  "sha256": "d2d511eebe2c42c65a41d3225b1a9e38f3d817fd62035fd04587de03ac22adee"
+ }
+}

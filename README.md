@@ -127,10 +127,23 @@ Before advertising the tutorial as a quickstart, it should be tested once in a c
 | `halos` | Halo catalogs, coordinates, concentrations, and mass conversions |
 | `halo_inputs` | Halo snapshot formats and `z_values.txt` distance conventions for the halo lightcone |
 | `maps` | Density shells, lensing fields, intrinsic alignments, baryonification, and tSZ |
+| `shell_stream` | Density shells written and read row by row on disk, for resolutions that do not fit in memory |
+| `streamed_lensing` | Tomographic shear sums from shells on disk, with checkpoints; density-weighted IA or pure NLA |
 | `lensing` | Weak-lensing samples, ellipticities, catalogs, and map I/O |
+| `synthetic_sample` | Shear maps and catalogues of a source sample drawn from the density, without a survey catalogue |
 | `theory` | Limber-theory calculations |
 | `PKDGRAV_and_postprocessing_utilities` | PKDGRAV output conversion and cleanup |
 
+
+## Projects
+
+Survey-specific pipelines built on the package are in `Projects/`; sample definitions, footprints and
+production scheduling stay there.
+
+| Project | Purpose |
+|---|---|
+| `Projects/des_decade_run` | DES Y6, DECADE and BFD shear mocks with halo IA and source clustering |
+| `Projects/roman_dc2` | Roman CPIP Data Challenge 2 cosmic-shear mocks from Gower St 2: generation at nside 4096, xi+/xi- measurement, validation against theory |
 
 ## Citation
 

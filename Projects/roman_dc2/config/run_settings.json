@@ -1,0 +1,35 @@
+{
+ "_doc": "Settings shared by all Roman DC2 cosmic-shear mocks. Nothing here is per-mock truth. Values are those of the November 2026 generation (run tag Nov23).",
+ "schema": "roman_dc2.run_settings/1",
+ "nside_maps": 4096,
+ "n_tomo": 8,
+ "max_z_lightcone": 49.0,
+ "neff_total_arcmin2": 37.78,
+ "_neff_total_arcmin2": "total over the 8 bins, split between bins in proportion to the integrals of the n_i(z)",
+ "sigma_e": 0.26,
+ "_sigma_e": "shape noise per component",
+ "bias_sc": [1, 1, 1, 1, 1, 1, 1, 1],
+ "_bias_sc": "source-clustering bias per bin: sources are drawn with probability proportional to n_i(z) max(0, 1 + b delta)",
+ "ia": {
+  "pivot_z0": 0.67,
+  "slab_shells": 5,
+  "drop_first": 3
+ },
+ "_ia": "NLA: A(z) = A_IA ((1 + z) / (1 + pivot_z0))**eta_IA; tidal field from the density averaged over slab_shells adjacent shells; no IA in the drop_first nearest shells. Whether the IA term is density-weighted is set per mock (ia_density_weighted).",
+ "baryons": {
+  "max_z_halo_catalog": 1.5,
+  "log10_mass_cut": 13,
+  "no_calib": true
+ },
+ "_baryons": "baryonified mocks: only haloes with M200c > 10**log10_mass_cut Msun/h below max_z_halo_catalog are baryonified; a shell with fewer than two haloes is left unchanged",
+ "missing_shells": "high_z",
+ "_missing_shells": "particle shells that may be replaced by Gaussian fields: high_z = only if all higher-redshift shells are missing too",
+ "max_nz_weight_on_replacement_shells": 0.01,
+ "_max_nz_weight_on_replacement_shells": "the run stops if the replaced shells carry more than this fraction of the n(z) weight of any bin (some simulations have no particle shells at all)",
+ "seed_base": 20261123,
+ "do_catalog": true,
+ "footprint": {
+  "expected_area_deg2": 2330.0,
+  "area_tolerance": 0.05
+ }
+}
